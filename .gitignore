@@ -1,0 +1,39 @@
+# Секреты — никогда не коммитить!
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+*.egg-info/
+dist/
+build/
+venv/
+.venv/
+
+# Node / Vue
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.local
+
+# Alembic (версии миграций коммитим, кэш — нет)
+migrations/versions/*.pyc
+
+# Логи
+*.log
+logs/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
