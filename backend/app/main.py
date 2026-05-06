@@ -1,19 +1,31 @@
 import os
 import time
 import logging
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import create_engine, text
-from app.api.v1 import fields, readings, stats
+from app.api.v1 import fields, readings, stats, discovery
+import app.discovery as disc
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)-5s %(message)s")
 logger = logging.getLogger("api")
 
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """При старте регистрируемся в Redis, при остановке — снимаемся."""
+    disc.start()
+    yield
+    disc.deregister(disc.SERVICE_ID)
+
+
 app = FastAPI(
     title="Мониторинг влажности почвы",
     description="API для анализа геопространственных данных влажности почвы (спутник / БПЛА)",
-    version="3.0.0",
+    version="5.0.0",
+    lifespan=lifespan,
 )
 
 # CORS — разрешаем запросы с фронтенда Vue
@@ -52,10 +64,11 @@ async def server_error_handler(request: Request, exc):
     return JSONResponse({"error": "Внутренняя ошибка сервера"}, status_code=500)
 
 
-# Роутеры с версионированием /api/v1/
-app.include_router(fields.router,   prefix="/api/v1/fields",   tags=["Поля"])
-app.include_router(readings.router, prefix="/api/v1/readings", tags=["Измерения"])
-app.include_router(stats.router,    prefix="/api/v1/stats",    tags=["Статистика"])
+# Роутеры
+app.include_router(fields.router,    prefix="/api/v1/fields",    tags=["Поля"])
+app.include_router(readings.router,  prefix="/api/v1/readings",  tags=["Измерения"])
+app.include_router(stats.router,     prefix="/api/v1/stats",     tags=["Статистика"])
+app.include_router(discovery.router, prefix="/discovery",        tags=["Service Discovery"])
 
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://user:password@db:5432/soil_db")
 engine = create_engine(DATABASE_URL)
@@ -63,13 +76,19 @@ engine = create_engine(DATABASE_URL)
 
 @app.get("/health", tags=["Служебные"])
 def health_check():
-    """Проверка работоспособности сервиса."""
-    return {"status": "ok", "service": "backend"}
+    """Health-check для Consul/Redis и балансировщиков."""
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        db_ok = True
+    except Exception:
+        db_ok = False
+    return {"status": "ok", "service": disc.SERVICE_ID, "db": db_ok}
 
 
 @app.get("/db-check", tags=["Служебные"])
 def db_check():
-    """Проверка подключения к базе данных."""
+    """Детальная проверка подключения к базе данных."""
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))

@@ -27,9 +27,17 @@ export interface TimeSeriesPoint {
   avg_moisture: number | null
 }
 
+export interface Service {
+  id:            string
+  address:       string
+  tags:          string[]
+  registered_at: string
+}
+
 export const api = {
   fields:     () => http.get<Field[]>('/fields/').then(r => r.data),
   geojson:    () => http.get<FeatureCollection>('/fields/geojson').then(r => r.data),
   stats:      (id: number) => http.get<FieldStats>(`/stats/fields/${id}`).then(r => r.data),
   timeseries: (id: number) => http.get<TimeSeriesPoint[]>(`/stats/timeseries?field_id=${id}`).then(r => r.data),
+  services:   (tag?: string) => http.get<Service[]>(`/discovery/services${tag ? `?tag=${tag}` : ''}`).then(r => r.data),
 }

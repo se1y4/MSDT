@@ -3,19 +3,23 @@ import { ref, onMounted } from 'vue'
 import type { FeatureCollection } from 'geojson'
 import FieldMap from './components/FieldMap.vue'
 import MoistureChart from './components/MoistureChart.vue'
-import { api, type Field, type FieldStats, type TimeSeriesPoint } from './api/client'
+import { api, type Field, type FieldStats, type TimeSeriesPoint, type Service } from './api/client'
 
 const fields      = ref<Field[]>([])
 const geojson     = ref<FeatureCollection | null>(null)
 const selectedId  = ref<number | null>(null)
 const stats       = ref<FieldStats | null>(null)
 const timeseries  = ref<TimeSeriesPoint[]>([])
-const loadingData = ref(false)
-const error       = ref<string | null>(null)
+const loadingData   = ref(false)
+const error         = ref<string | null>(null)
+const services      = ref<Service[]>([])
+const showServices  = ref(false)
 
 onMounted(async () => {
   try {
-    ;[fields.value, geojson.value] = await Promise.all([api.fields(), api.geojson()])
+    ;[fields.value, geojson.value, services.value] = await Promise.all([
+      api.fields(), api.geojson(), api.services(),
+    ])
   } catch {
     error.value = 'Не удалось загрузить данные с сервера'
   }
@@ -94,6 +98,25 @@ const selectedField = () => fields.value.find(f => f.id === selectedId.value)
 
         <div v-else-if="!selectedId" class="hint">
           Выберите поле или кликните на карте
+        </div>
+
+        <!-- Панель зарегистрированных сервисов (Service Discovery) -->
+        <div class="services-section">
+          <div class="services-header" @click="showServices = !showServices">
+            <span class="label">Сервисы</span>
+            <span class="services-count">{{ services.length }}</span>
+            <span class="toggle">{{ showServices ? '▾' : '▸' }}</span>
+          </div>
+          <template v-if="showServices">
+            <div v-if="!services.length" class="hint">Нет активных сервисов</div>
+            <div v-for="s in services" :key="s.id" class="service-card">
+              <div class="svc-id">{{ s.id }}</div>
+              <div class="svc-addr">📡 {{ s.address }}</div>
+              <div class="svc-tags">
+                <span v-for="t in s.tags" :key="t" class="tag">{{ t }}</span>
+              </div>
+            </div>
+          </template>
         </div>
       </aside>
 
@@ -176,4 +199,31 @@ body {
 
 .stat-val { font-size: 22px; font-weight: 700; color: #222; }
 .stat-key { font-size: 11px; color: #888; margin-top: 2px; text-transform: uppercase; }
+
+/* Сервисы */
+.services-section { border-top: 1px solid #dcedc8; padding-top: 10px; }
+.services-header {
+  display: flex; align-items: center; gap: 6px;
+  cursor: pointer; user-select: none;
+}
+.services-header:hover .label { color: #2E7D32; }
+.services-count {
+  background: #c8e6c9; color: #1B5E20;
+  font-size: 11px; font-weight: 700;
+  border-radius: 10px; padding: 1px 6px;
+}
+.toggle { margin-left: auto; color: #888; }
+.service-card {
+  background: #fff; border-radius: 6px;
+  padding: 8px 10px; margin-top: 6px;
+  font-size: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  border-left: 3px solid #66BB6A;
+}
+.svc-id   { font-weight: 600; color: #222; margin-bottom: 2px; }
+.svc-addr { color: #666; margin-bottom: 4px; }
+.svc-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tag {
+  background: #e8f5e9; color: #2E7D32;
+  border-radius: 4px; padding: 1px 6px; font-size: 10px;
+}
 </style>
