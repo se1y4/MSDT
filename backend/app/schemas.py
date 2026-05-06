@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import Optional, List
 from pydantic import BaseModel, Field
 
 
@@ -50,3 +50,21 @@ class ReadingResponse(ReadingBase):
     created_at: Optional[datetime] = None
 
     model_config = {"from_attributes": True}
+
+
+# ---------- Статистика (научные агрегаты) ----------
+
+class FieldStatsResponse(BaseModel):
+    field_id:       int
+    avg_ndwi:       Optional[float] = Field(None, description="Среднее NDWI")
+    avg_ndmi:       Optional[float] = Field(None, description="Среднее NDMI")
+    avg_moisture:   Optional[float] = Field(None, description="Средняя влажность, %")
+    readings_count: int              = Field(0,    description="Число измерений")
+    latest_at:      Optional[datetime] = Field(None, description="Последнее измерение")
+
+
+class TimeSeriesPoint(BaseModel):
+    date:         datetime
+    avg_ndwi:     Optional[float] = None
+    avg_ndmi:     Optional[float] = None
+    avg_moisture: Optional[float] = None
