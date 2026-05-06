@@ -1,11 +1,42 @@
+import json
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from app.database import get_db
 from app.models import Field
 from app.schemas import FieldCreate, FieldResponse, FieldUpdate
 
 router = APIRouter()
+
+
+@router.get("/geojson", summary="Все поля в формате GeoJSON FeatureCollection")
+def fields_geojson(db: Session = Depends(get_db)):
+    """Возвращает все поля как GeoJSON для отображения на карте Leaflet."""
+    rows = (
+        db.query(
+            Field.id, Field.name, Field.region, Field.area_ha,
+            func.ST_AsGeoJSON(Field.geometry).label("geojson"),
+        )
+        .filter(Field.geometry.isnot(None))
+        .all()
+    )
+    return {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {
+                    "id":      r.id,
+                    "name":    r.name,
+                    "region":  r.region,
+                    "area_ha": r.area_ha,
+                },
+                "geometry": json.loads(r.geojson),
+            }
+            for r in rows
+        ],
+    }
 
 
 @router.get("/", response_model=List[FieldResponse], summary="Список всех полей")
